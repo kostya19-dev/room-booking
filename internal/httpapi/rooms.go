@@ -1,0 +1,73 @@
+package httpapi
+
+import (
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/kostya19-dev/room-booking/internal/auth"
+	"github.com/kostya19-dev/room-booking/internal/booking"
+)
+
+func (a *API) createRoom(w http.ResponseWriter, r *http.Request, user auth.User) {
+	var input struct {
+		Name     string `json:"name"`
+		Location string `json:"location"`
+		Capacity int    `json:"capacity"`
+	}
+	if !readJSON(w, r, &input) {
+		return
+	}
+	room, err := a.bookings.CreateRoom(r.Context(), input.Name, input.Location, input.Capacity)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	w.Header().Set("Location", "/api/v1/rooms/"+strconv.FormatInt(room.ID, 10))
+	writeJSON(w, http.StatusCreated, room)
+}
+
+func (a *API) rooms(w http.ResponseWriter, r *http.Request, user auth.User) {
+	page, ok := pagination(w, r)
+	if !ok {
+		return
+	}
+	rooms, err := a.bookings.Rooms(r.Context(), page)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, rooms)
+}
+
+func (a *API) room(w http.ResponseWriter, r *http.Request, user auth.User) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	room, err := a.bookings.Room(r.Context(), id)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, room)
+}
+
+func (a *API) availability(w http.ResponseWriter, r *http.Request, user auth.User) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	from, errFrom := time.Parse(time.RFC3339Nano, r.URL.Query().Get("from"))
+	to, errTo := time.Parse(time.RFC3339Nano, r.URL.Query().Get("to"))
+	if errFrom != nil || errTo != nil {
+		writeError(w, http.StatusBadRequest, "invalid_period", "from and to must use RFC3339 with a timezone")
+		return
+	}
+	free, err := a.bookings.Availability(r.Context(), id, booking.Interval{StartsAt: from, EndsAt: to})
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, free)
+}

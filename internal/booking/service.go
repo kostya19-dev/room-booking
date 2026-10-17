@@ -1,0 +1,112 @@
+package booking
+
+import (
+	"context"
+	"sort"
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+type Repository interface {
+	CreateRoom(context.Context, string, string, int) (Room, error)
+	Rooms(context.Context, Page) ([]Room, error)
+	Room(context.Context, int64) (Room, error)
+	CreateBooking(context.Context, int64, int64, Interval) (Booking, error)
+	Bookings(context.Context, int64, Page) ([]Booking, error)
+	CancelBooking(context.Context, int64, int64, bool) error
+	BusyIntervals(context.Context, int64, Interval) ([]Interval, error)
+}
+
+type Service struct {
+	repo Repository
+}
+
+func New(repo Repository) *Service {
+	return &Service{repo: repo}
+}
+
+func (s *Service) CreateRoom(ctx context.Context, name, location string, capacity int) (Room, error) {
+	name, location = strings.TrimSpace(name), strings.TrimSpace(location)
+	if utf8.RuneCountInString(name) < 1 || utf8.RuneCountInString(name) > 120 ||
+		utf8.RuneCountInString(location) < 1 || utf8.RuneCountInString(location) > 120 ||
+		capacity < 1 || capacity > 1000 {
+		return Room{}, ErrInvalidRoom
+	}
+	return s.repo.CreateRoom(ctx, name, location, capacity)
+}
+
+func (s *Service) Rooms(ctx context.Context, page Page) ([]Room, error) {
+	return s.repo.Rooms(ctx, page)
+}
+
+func (s *Service) Room(ctx context.Context, id int64) (Room, error) {
+	return s.repo.Room(ctx, id)
+}
+
+func (s *Service) CreateBooking(ctx context.Context, roomID, userID int64, period Interval) (Booking, error) {
+	period = normalize(period)
+	if roomID <= 0 || !validPeriod(period, 24*time.Hour) || !period.StartsAt.After(time.Now()) {
+		return Booking{}, ErrInvalidPeriod
+	}
+	return s.repo.CreateBooking(ctx, roomID, userID, period)
+}
+
+func (s *Service) Bookings(ctx context.Context, userID int64, page Page) ([]Booking, error) {
+	return s.repo.Bookings(ctx, userID, page)
+}
+
+func (s *Service) CancelBooking(ctx context.Context, id, userID int64, admin bool) error {
+	return s.repo.CancelBooking(ctx, id, userID, admin)
+}
+
+func (s *Service) Availability(ctx context.Context, roomID int64, period Interval) ([]Interval, error) {
+	period = normalize(period)
+	if !validPeriod(period, 31*24*time.Hour) {
+		return nil, ErrInvalidPeriod
+	}
+	if _, err := s.repo.Room(ctx, roomID); err != nil {
+		return nil, err
+	}
+	busy, err := s.repo.BusyIntervals(ctx, roomID, period)
+	if err != nil {
+		return nil, err
+	}
+	return freeIntervals(period, busy), nil
+}
+
+func normalize(period Interval) Interval {
+	return Interval{
+		StartsAt: period.StartsAt.UTC().Truncate(time.Microsecond),
+		EndsAt:   period.EndsAt.UTC().Truncate(time.Microsecond),
+	}
+}
+
+func validPeriod(period Interval, maxDuration time.Duration) bool {
+	return !period.StartsAt.IsZero() && period.EndsAt.After(period.StartsAt) &&
+		period.EndsAt.Sub(period.StartsAt) <= maxDuration
+}
+
+func freeIntervals(period Interval, busy []Interval) []Interval {
+	sort.Slice(busy, func(i, j int) bool {
+		return busy[i].StartsAt.Before(busy[j].StartsAt)
+	})
+	free := make([]Interval, 0, len(busy)+1)
+	cursor := period.StartsAt
+	for _, interval := range busy {
+		if !interval.EndsAt.After(cursor) || !interval.StartsAt.Before(period.EndsAt) {
+			continue
+		}
+		if interval.StartsAt.After(cursor) {
+			free = append(free, Interval{StartsAt: cursor, EndsAt: interval.StartsAt})
+		}
+		cursor = interval.EndsAt
+		if !cursor.Before(period.EndsAt) {
+			return free
+		}
+	}
+	if cursor.Before(period.EndsAt) {
+		free = append(free, Interval{StartsAt: cursor, EndsAt: period.EndsAt})
+	}
+	return free
+}

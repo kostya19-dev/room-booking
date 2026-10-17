@@ -1,0 +1,50 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/kostya19-dev/room-booking/internal/booking"
+)
+
+func (s *Store) CreateRoom(ctx context.Context, name, location string, capacity int) (booking.Room, error) {
+	var room booking.Room
+	err := s.pool.QueryRow(ctx, `
+		INSERT INTO rooms (name, location, capacity) VALUES ($1, $2, $3)
+		RETURNING id, name, location, capacity, created_at`, name, location, capacity).
+		Scan(&room.ID, &room.Name, &room.Location, &room.Capacity, &room.CreatedAt)
+	if errorCode(err) == "23505" {
+		return booking.Room{}, booking.ErrRoomExists
+	}
+	return room, err
+}
+
+func (s *Store) Rooms(ctx context.Context, page booking.Page) ([]booking.Room, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, name, location, capacity, created_at FROM rooms ORDER BY id LIMIT $1 OFFSET $2`,
+		page.Limit, page.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	rooms := make([]booking.Room, 0)
+	for rows.Next() {
+		var room booking.Room
+		if err := rows.Scan(&room.ID, &room.Name, &room.Location, &room.Capacity, &room.CreatedAt); err != nil {
+			return nil, err
+		}
+		rooms = append(rooms, room)
+	}
+	return rooms, rows.Err()
+}
+
+func (s *Store) Room(ctx context.Context, id int64) (booking.Room, error) {
+	var room booking.Room
+	err := s.pool.QueryRow(ctx, "SELECT id, name, location, capacity, created_at FROM rooms WHERE id = $1", id).
+		Scan(&room.ID, &room.Name, &room.Location, &room.Capacity, &room.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return booking.Room{}, booking.ErrNotFound
+	}
+	return room, err
+}

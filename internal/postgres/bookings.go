@@ -2,6 +2,9 @@ package postgres
 
 import (
 	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/kostya19-dev/room-booking/internal/booking"
 )
@@ -74,4 +77,26 @@ func (s *Store) BusyIntervals(ctx context.Context, roomID int64, period booking.
 		intervals = append(intervals, interval)
 	}
 	return intervals, rows.Err()
+}
+
+// Перенос выполняется одним UPDATE. При конфликте исходная бронь остаётся на месте.
+func (s *Store) RescheduleBooking(ctx context.Context, id, roomID, userID int64, admin bool, period booking.Interval) (booking.Booking, error) {
+	var result booking.Booking
+	err := s.pool.QueryRow(ctx, `
+        UPDATE bookings SET room_id = $2, starts_at = $3, ends_at = $4
+        WHERE id = $1 AND (user_id = $5 OR $6)
+          AND cancelled_at IS NULL AND starts_at > statement_timestamp()
+        RETURNING id, room_id, user_id, starts_at, ends_at, created_at, cancelled_at`,
+		id, roomID, period.StartsAt, period.EndsAt, userID, admin).
+		Scan(&result.ID, &result.RoomID, &result.UserID, &result.StartsAt, &result.EndsAt, &result.CreatedAt, &result.CancelledAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return booking.Booking{}, booking.ErrNotFound
+	}
+	switch errorCode(err) {
+	case "23P01":
+		return booking.Booking{}, booking.ErrConflict
+	case "23503":
+		return booking.Booking{}, booking.ErrNotFound
+	}
+	return result, err
 }

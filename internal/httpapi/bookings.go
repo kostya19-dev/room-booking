@@ -8,12 +8,14 @@ import (
 	"github.com/kostya19-dev/room-booking/internal/booking"
 )
 
+type bookingInput struct {
+	RoomID   int64     `json:"room_id"`
+	StartsAt time.Time `json:"starts_at"`
+	EndsAt   time.Time `json:"ends_at"`
+}
+
 func (a *API) createBooking(w http.ResponseWriter, r *http.Request, user auth.User) {
-	var input struct {
-		RoomID   int64     `json:"room_id"`
-		StartsAt time.Time `json:"starts_at"`
-		EndsAt   time.Time `json:"ends_at"`
-	}
+	var input bookingInput
 	if !readJSON(w, r, &input) {
 		return
 	}
@@ -49,4 +51,22 @@ func (a *API) cancelBooking(w http.ResponseWriter, r *http.Request, user auth.Us
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *API) rescheduleBooking(w http.ResponseWriter, r *http.Request, user auth.User) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var input bookingInput
+	if !readJSON(w, r, &input) {
+		return
+	}
+	result, err := a.bookings.RescheduleBooking(r.Context(), id, input.RoomID, user.ID, user.Role == "admin",
+		booking.Interval{StartsAt: input.StartsAt, EndsAt: input.EndsAt})
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
 }

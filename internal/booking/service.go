@@ -10,7 +10,7 @@ import (
 
 type Repository interface {
 	CreateRoom(context.Context, string, string, int) (Room, error)
-	Rooms(context.Context, Page) ([]Room, error)
+	Rooms(context.Context, RoomFilter, Page) ([]Room, error)
 	Room(context.Context, int64) (Room, error)
 	CreateBooking(context.Context, int64, int64, Interval) (Booking, error)
 	RescheduleBooking(context.Context, int64, int64, int64, bool, Interval) (Booking, error)
@@ -38,8 +38,12 @@ func (s *Service) CreateRoom(ctx context.Context, name, location string, capacit
 	return s.repo.CreateRoom(ctx, name, location, capacity)
 }
 
-func (s *Service) Rooms(ctx context.Context, page Page) ([]Room, error) {
-	return s.repo.Rooms(ctx, page)
+func (s *Service) Rooms(ctx context.Context, filter RoomFilter, page Page) ([]Room, error) {
+	filter.Location = strings.TrimSpace(filter.Location)
+	if filter.MinCapacity < 0 || filter.MinCapacity > 1000 || utf8.RuneCountInString(filter.Location) > 120 {
+		return nil, ErrInvalidFilter
+	}
+	return s.repo.Rooms(ctx, filter, page)
 }
 
 func (s *Service) Room(ctx context.Context, id int64) (Room, error) {

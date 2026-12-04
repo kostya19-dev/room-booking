@@ -12,6 +12,7 @@ var (
 	ErrRoomExists    = errors.New("room name is already used")
 	ErrConflict      = errors.New("room is already booked for this interval")
 	ErrInvalidStatus = errors.New("status must be active, upcoming or cancelled")
+	ErrInvalidFilter = errors.New("min_capacity must be between 0 and 1000; location must not exceed 120 characters")
 )
 
 type Room struct {
@@ -40,6 +41,11 @@ type Interval struct {
 type Page struct {
 	Limit  int
 	Offset int
+}
+
+type RoomFilter struct {
+	MinCapacity int
+	Location    string
 }
 
 const (

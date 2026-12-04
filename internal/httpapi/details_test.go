@@ -55,3 +55,33 @@ func TestBookingsStatusFilter(t *testing.T) {
 	}
 	expect(t, f.request("GET", "/api/v1/bookings?status=old", f.owner, ""), 400, nil)
 }
+
+func TestRoomFilters(t *testing.T) {
+	f := setupMove(t)
+	ctx := context.Background()
+	hall, err := f.store.CreateRoom(ctx, "Hall", "Floor 1", 40)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for query, want := range map[string][]int64{
+		"":                                   {f.first.ID, f.second.ID, hall.ID},
+		"?min_capacity=10":                   {hall.ID},
+		"?location=floor%202":                {f.first.ID, f.second.ID},
+		"?location=Floor%201&min_capacity=8": {hall.ID},
+		"?location=Roof":                     {},
+	} {
+		var rooms []booking.Room
+		expect(t, f.request("GET", "/api/v1/rooms"+query, f.owner, ""), 200, &rooms)
+		if len(rooms) != len(want) {
+			t.Fatalf("%q: %+v", query, rooms)
+		}
+		for i := range want {
+			if rooms[i].ID != want[i] {
+				t.Fatalf("%q: %+v", query, rooms)
+			}
+		}
+	}
+	for _, query := range []string{"?min_capacity=many", "?min_capacity=-1", "?min_capacity=1001"} {
+		expect(t, f.request("GET", "/api/v1/rooms"+query, f.owner, ""), 400, nil)
+	}
+}

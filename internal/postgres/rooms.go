@@ -20,10 +20,12 @@ func (s *Store) CreateRoom(ctx context.Context, name, location string, capacity 
 	return room, err
 }
 
-func (s *Store) Rooms(ctx context.Context, page booking.Page) ([]booking.Room, error) {
+func (s *Store) Rooms(ctx context.Context, filter booking.RoomFilter, page booking.Page) ([]booking.Room, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT id, name, location, capacity, created_at FROM rooms ORDER BY id LIMIT $1 OFFSET $2`,
-		page.Limit, page.Offset)
+		SELECT id, name, location, capacity, created_at FROM rooms
+		WHERE capacity >= $3 AND ($4 = '' OR lower(location) = lower($4))
+		ORDER BY id LIMIT $1 OFFSET $2`,
+		page.Limit, page.Offset, filter.MinCapacity, filter.Location)
 	if err != nil {
 		return nil, err
 	}

@@ -32,7 +32,15 @@ func (a *API) rooms(w http.ResponseWriter, r *http.Request, user auth.User) {
 	if !ok {
 		return
 	}
-	rooms, err := a.bookings.Rooms(r.Context(), page)
+	filter := booking.RoomFilter{Location: r.URL.Query().Get("location")}
+	if raw := r.URL.Query().Get("min_capacity"); raw != "" {
+		var err error
+		if filter.MinCapacity, err = strconv.Atoi(raw); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid_filter", "min_capacity must be an integer")
+			return
+		}
+	}
+	rooms, err := a.bookings.Rooms(r.Context(), filter, page)
 	if err != nil {
 		a.fail(w, r, err)
 		return

@@ -29,6 +29,7 @@ func New(authService *auth.Service, bookings *booking.Service, ping func(context
 	mux.HandleFunc("GET /api/v1/rooms/{id}/availability", api.authorize(api.availability, false))
 	mux.HandleFunc("POST /api/v1/bookings", api.authorize(api.createBooking, false))
 	mux.HandleFunc("GET /api/v1/bookings", api.authorize(api.bookingsList, false))
+	mux.HandleFunc("GET /api/v1/bookings/{id}", api.authorize(api.bookingDetails, false))
 	mux.HandleFunc("PUT /api/v1/bookings/{id}", api.authorize(api.rescheduleBooking, false))
 	mux.HandleFunc("DELETE /api/v1/bookings/{id}", api.authorize(api.cancelBooking, false))
 	return api.middleware(mux)

@@ -100,3 +100,15 @@ func (s *Store) RescheduleBooking(ctx context.Context, id, roomID, userID int64,
 	}
 	return result, err
 }
+
+func (s *Store) Booking(ctx context.Context, id, userID int64, admin bool) (booking.Booking, error) {
+	var result booking.Booking
+	err := s.pool.QueryRow(ctx, `
+		SELECT id, room_id, user_id, starts_at, ends_at, created_at, cancelled_at
+		FROM bookings WHERE id = $1 AND (user_id = $2 OR $3)`, id, userID, admin).
+		Scan(&result.ID, &result.RoomID, &result.UserID, &result.StartsAt, &result.EndsAt, &result.CreatedAt, &result.CancelledAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return booking.Booking{}, booking.ErrNotFound
+	}
+	return result, err
+}

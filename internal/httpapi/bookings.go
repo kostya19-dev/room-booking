@@ -70,3 +70,16 @@ func (a *API) rescheduleBooking(w http.ResponseWriter, r *http.Request, user aut
 	}
 	writeJSON(w, http.StatusOK, result)
 }
+
+func (a *API) bookingDetails(w http.ResponseWriter, r *http.Request, user auth.User) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	result, err := a.bookings.Booking(r.Context(), id, user.ID, user.Role == "admin")
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}

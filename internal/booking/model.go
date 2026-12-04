@@ -43,6 +43,12 @@ type Page struct {
 	Offset int
 }
 
+type RoomPatch struct {
+	Name     *string `json:"name"`
+	Location *string `json:"location"`
+	Capacity *int    `json:"capacity"`
+}
+
 type RoomFilter struct {
 	MinCapacity int
 	Location    string

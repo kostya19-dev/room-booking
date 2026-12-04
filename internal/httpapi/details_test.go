@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -84,4 +85,24 @@ func TestRoomFilters(t *testing.T) {
 	for _, query := range []string{"?min_capacity=many", "?min_capacity=-1", "?min_capacity=1001"} {
 		expect(t, f.request("GET", "/api/v1/rooms"+query, f.owner, ""), 400, nil)
 	}
+}
+
+func TestUpdateRoom(t *testing.T) {
+	f := setupMove(t)
+	path := fmt.Sprintf("/api/v1/rooms/%d", f.first.ID)
+	var room booking.Room
+	expect(t, f.request("PATCH", path, f.admin, `{"name":"  Board room ","capacity":12}`), 200, &room)
+	if room.Name != "Board room" || room.Capacity != 12 || room.Location != f.first.Location || room.ID != f.first.ID {
+		t.Fatalf("%+v", room)
+	}
+	expect(t, f.request("PATCH", path, f.admin, `{"location":"Floor 5"}`), 200, &room)
+	if room.Name != "Board room" || room.Location != "Floor 5" || room.Capacity != 12 {
+		t.Fatalf("%+v", room)
+	}
+	expect(t, f.request("PATCH", path, f.owner, `{"capacity":20}`), 403, nil)
+	expect(t, f.request("PATCH", path, f.admin, `{"name":"room 1"}`), 409, nil)
+	for _, body := range []string{`{}`, `{"name":" "}`, `{"capacity":0}`, `{"capacity":1001}`, `{"floor":3}`} {
+		expect(t, f.request("PATCH", path, f.admin, body), 400, nil)
+	}
+	expect(t, f.request("PATCH", "/api/v1/rooms/999999", f.admin, `{"capacity":5}`), 404, nil)
 }

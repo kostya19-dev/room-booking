@@ -50,3 +50,18 @@ func (s *Store) Room(ctx context.Context, id int64) (booking.Room, error) {
 	}
 	return room, err
 }
+
+func (s *Store) UpdateRoom(ctx context.Context, id int64, patch booking.RoomPatch) (booking.Room, error) {
+	var room booking.Room
+	err := s.pool.QueryRow(ctx, `
+		UPDATE rooms SET name = COALESCE($2, name), location = COALESCE($3, location), capacity = COALESCE($4, capacity)
+		WHERE id = $1 RETURNING id, name, location, capacity, created_at`, id, patch.Name, patch.Location, patch.Capacity).
+		Scan(&room.ID, &room.Name, &room.Location, &room.Capacity, &room.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return booking.Room{}, booking.ErrNotFound
+	}
+	if errorCode(err) == "23505" {
+		return booking.Room{}, booking.ErrRoomExists
+	}
+	return room, err
+}

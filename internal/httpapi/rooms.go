@@ -79,3 +79,20 @@ func (a *API) availability(w http.ResponseWriter, r *http.Request, user auth.Use
 	}
 	writeJSON(w, http.StatusOK, free)
 }
+
+func (a *API) updateRoom(w http.ResponseWriter, r *http.Request, user auth.User) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var input booking.RoomPatch
+	if !readJSON(w, r, &input) {
+		return
+	}
+	room, err := a.bookings.UpdateRoom(r.Context(), id, input)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, room)
+}

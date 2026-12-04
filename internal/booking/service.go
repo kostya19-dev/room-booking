@@ -12,6 +12,7 @@ type Repository interface {
 	CreateRoom(context.Context, string, string, int) (Room, error)
 	Rooms(context.Context, RoomFilter, Page) ([]Room, error)
 	Room(context.Context, int64) (Room, error)
+	UpdateRoom(context.Context, int64, RoomPatch) (Room, error)
 	CreateBooking(context.Context, int64, int64, Interval) (Booking, error)
 	RescheduleBooking(context.Context, int64, int64, int64, bool, Interval) (Booking, error)
 	Booking(context.Context, int64, int64, bool) (Booking, error)
@@ -29,13 +30,42 @@ func New(repo Repository) *Service {
 }
 
 func (s *Service) CreateRoom(ctx context.Context, name, location string, capacity int) (Room, error) {
-	name, location = strings.TrimSpace(name), strings.TrimSpace(location)
-	if utf8.RuneCountInString(name) < 1 || utf8.RuneCountInString(name) > 120 ||
-		utf8.RuneCountInString(location) < 1 || utf8.RuneCountInString(location) > 120 ||
-		capacity < 1 || capacity > 1000 {
+	name, validName := roomText(name)
+	location, validLocation := roomText(location)
+	if !validName || !validLocation || !validCapacity(capacity) {
 		return Room{}, ErrInvalidRoom
 	}
 	return s.repo.CreateRoom(ctx, name, location, capacity)
+}
+
+func (s *Service) UpdateRoom(ctx context.Context, id int64, patch RoomPatch) (Room, error) {
+	if patch.Name == nil && patch.Location == nil && patch.Capacity == nil {
+		return Room{}, ErrInvalidRoom
+	}
+	for _, field := range []**string{&patch.Name, &patch.Location} {
+		if *field == nil {
+			continue
+		}
+		value, ok := roomText(**field)
+		if !ok {
+			return Room{}, ErrInvalidRoom
+		}
+		*field = &value
+	}
+	if patch.Capacity != nil && !validCapacity(*patch.Capacity) {
+		return Room{}, ErrInvalidRoom
+	}
+	return s.repo.UpdateRoom(ctx, id, patch)
+}
+
+func roomText(value string) (string, bool) {
+	value = strings.TrimSpace(value)
+	length := utf8.RuneCountInString(value)
+	return value, length >= 1 && length <= 120
+}
+
+func validCapacity(capacity int) bool {
+	return capacity >= 1 && capacity <= 1000
 }
 
 func (s *Service) Rooms(ctx context.Context, filter RoomFilter, page Page) ([]Room, error) {

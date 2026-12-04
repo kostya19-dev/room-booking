@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"testing"
 	"time"
 
@@ -105,4 +106,40 @@ func TestUpdateRoom(t *testing.T) {
 		expect(t, f.request("PATCH", path, f.admin, body), 400, nil)
 	}
 	expect(t, f.request("PATCH", "/api/v1/rooms/999999", f.admin, `{"capacity":5}`), 404, nil)
+}
+
+func TestAvailableRooms(t *testing.T) {
+	f := setupMove(t)
+	hall, err := f.store.CreateRoom(context.Background(), "Hall", "Floor 1", 40)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.reserve(t, f.first.ID, f.start)
+	cancelled := f.reserve(t, f.second.ID, f.start)
+	expect(t, f.request("DELETE", movePath(cancelled.ID), f.owner, ""), 204, nil)
+	query := func(from, to time.Time, extra string) []int64 {
+		t.Helper()
+		path := "/api/v1/rooms/available?from=" + url.QueryEscape(from.Format(time.RFC3339)) +
+			"&to=" + url.QueryEscape(to.Format(time.RFC3339)) + extra
+		var rooms []booking.Room
+		expect(t, f.request("GET", path, f.other, ""), 200, &rooms)
+		ids := make([]int64, 0, len(rooms))
+		for _, room := range rooms {
+			ids = append(ids, room.ID)
+		}
+		return ids
+	}
+	if got := fmt.Sprint(query(f.start.Add(30*time.Minute), f.start.Add(90*time.Minute), "")); got != fmt.Sprint([]int64{f.second.ID, hall.ID}) {
+		t.Fatalf("overlapping: %s", got)
+	}
+	if got := fmt.Sprint(query(f.start.Add(time.Hour), f.start.Add(2*time.Hour), "")); got != fmt.Sprint([]int64{f.first.ID, f.second.ID, hall.ID}) {
+		t.Fatalf("adjacent: %s", got)
+	}
+	if got := fmt.Sprint(query(f.start, f.start.Add(time.Hour), "&min_capacity=10")); got != fmt.Sprint([]int64{hall.ID}) {
+		t.Fatalf("capacity: %s", got)
+	}
+	expect(t, f.request("GET", "/api/v1/rooms/available?from=x&to=y", f.other, ""), 400, nil)
+	path := "/api/v1/rooms/available?from=" + url.QueryEscape(f.start.Format(time.RFC3339)) +
+		"&to=" + url.QueryEscape(f.start.Add(48*time.Hour).Format(time.RFC3339))
+	expect(t, f.request("GET", path, f.other, ""), 400, nil)
 }

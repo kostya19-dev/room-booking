@@ -96,3 +96,26 @@ func (a *API) updateRoom(w http.ResponseWriter, r *http.Request, user auth.User)
 	}
 	writeJSON(w, http.StatusOK, room)
 }
+
+func (a *API) availableRooms(w http.ResponseWriter, r *http.Request, user auth.User) {
+	from, errFrom := time.Parse(time.RFC3339Nano, r.URL.Query().Get("from"))
+	to, errTo := time.Parse(time.RFC3339Nano, r.URL.Query().Get("to"))
+	if errFrom != nil || errTo != nil {
+		writeError(w, http.StatusBadRequest, "invalid_period", "from and to must use RFC3339 with a timezone")
+		return
+	}
+	minCapacity := 0
+	if raw := r.URL.Query().Get("min_capacity"); raw != "" {
+		var err error
+		if minCapacity, err = strconv.Atoi(raw); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid_filter", "min_capacity must be an integer")
+			return
+		}
+	}
+	rooms, err := a.bookings.AvailableRooms(r.Context(), booking.Interval{StartsAt: from, EndsAt: to}, minCapacity)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, rooms)
+}

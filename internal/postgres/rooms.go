@@ -65,3 +65,27 @@ func (s *Store) UpdateRoom(ctx context.Context, id int64, patch booking.RoomPatc
 	}
 	return room, err
 }
+
+func (s *Store) AvailableRooms(ctx context.Context, period booking.Interval, minCapacity int) ([]booking.Room, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, name, location, capacity, created_at FROM rooms r
+		WHERE capacity >= $3 AND NOT EXISTS (
+			SELECT 1 FROM bookings b
+			WHERE b.room_id = r.id AND b.cancelled_at IS NULL
+			  AND tstzrange(b.starts_at, b.ends_at, '[)') && tstzrange($1, $2, '[)')
+		)
+		ORDER BY capacity, id LIMIT 100`, period.StartsAt, period.EndsAt, minCapacity)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	rooms := make([]booking.Room, 0)
+	for rows.Next() {
+		var room booking.Room
+		if err := rows.Scan(&room.ID, &room.Name, &room.Location, &room.Capacity, &room.CreatedAt); err != nil {
+			return nil, err
+		}
+		rooms = append(rooms, room)
+	}
+	return rooms, rows.Err()
+}

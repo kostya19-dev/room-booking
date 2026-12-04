@@ -19,6 +19,7 @@ type Repository interface {
 	Bookings(context.Context, int64, string, Page) ([]Booking, error)
 	CancelBooking(context.Context, int64, int64, bool) error
 	BusyIntervals(context.Context, int64, Interval) ([]Interval, error)
+	AvailableRooms(context.Context, Interval, int) ([]Room, error)
 }
 
 type Service struct {
@@ -162,4 +163,15 @@ func freeIntervals(period Interval, busy []Interval) []Interval {
 		free = append(free, Interval{StartsAt: cursor, EndsAt: period.EndsAt})
 	}
 	return free
+}
+
+func (s *Service) AvailableRooms(ctx context.Context, period Interval, minCapacity int) ([]Room, error) {
+	period = normalize(period)
+	if !validPeriod(period, 24*time.Hour) {
+		return nil, ErrInvalidPeriod
+	}
+	if minCapacity < 0 || minCapacity > 1000 {
+		return nil, ErrInvalidFilter
+	}
+	return s.repo.AvailableRooms(ctx, period, minCapacity)
 }

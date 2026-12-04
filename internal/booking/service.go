@@ -15,7 +15,7 @@ type Repository interface {
 	CreateBooking(context.Context, int64, int64, Interval) (Booking, error)
 	RescheduleBooking(context.Context, int64, int64, int64, bool, Interval) (Booking, error)
 	Booking(context.Context, int64, int64, bool) (Booking, error)
-	Bookings(context.Context, int64, Page) ([]Booking, error)
+	Bookings(context.Context, int64, string, Page) ([]Booking, error)
 	CancelBooking(context.Context, int64, int64, bool) error
 	BusyIntervals(context.Context, int64, Interval) ([]Interval, error)
 }
@@ -62,8 +62,13 @@ func (s *Service) RescheduleBooking(ctx context.Context, id, roomID, userID int6
 	return s.repo.RescheduleBooking(ctx, id, roomID, userID, admin, period)
 }
 
-func (s *Service) Bookings(ctx context.Context, userID int64, page Page) ([]Booking, error) {
-	return s.repo.Bookings(ctx, userID, page)
+func (s *Service) Bookings(ctx context.Context, userID int64, status string, page Page) ([]Booking, error) {
+	switch status {
+	case "", StatusActive, StatusUpcoming, StatusCancelled:
+	default:
+		return nil, ErrInvalidStatus
+	}
+	return s.repo.Bookings(ctx, userID, status, page)
 }
 
 func (s *Service) Booking(ctx context.Context, id, userID int64, admin bool) (Booking, error) {

@@ -33,7 +33,7 @@ func (a *API) bookingsList(w http.ResponseWriter, r *http.Request, user auth.Use
 	if !ok {
 		return
 	}
-	results, err := a.bookings.Bookings(r.Context(), user.ID, page)
+	results, err := a.bookings.Bookings(r.Context(), user.ID, r.URL.Query().Get("status"), page)
 	if err != nil {
 		a.fail(w, r, err)
 		return

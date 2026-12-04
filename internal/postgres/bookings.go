@@ -25,11 +25,16 @@ func (s *Store) CreateBooking(ctx context.Context, roomID, userID int64, period 
 	return result, err
 }
 
-func (s *Store) Bookings(ctx context.Context, userID int64, page booking.Page) ([]booking.Booking, error) {
+func (s *Store) Bookings(ctx context.Context, userID int64, status string, page booking.Page) ([]booking.Booking, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, room_id, user_id, starts_at, ends_at, created_at, cancelled_at
-		FROM bookings WHERE user_id = $1 ORDER BY starts_at DESC, id DESC LIMIT $2 OFFSET $3`,
-		userID, page.Limit, page.Offset)
+		FROM bookings WHERE user_id = $1 AND CASE $4
+			WHEN 'active' THEN cancelled_at IS NULL
+			WHEN 'upcoming' THEN cancelled_at IS NULL AND starts_at > statement_timestamp()
+			WHEN 'cancelled' THEN cancelled_at IS NOT NULL
+			ELSE true END
+		ORDER BY starts_at DESC, id DESC LIMIT $2 OFFSET $3`,
+		userID, page.Limit, page.Offset, status)
 	if err != nil {
 		return nil, err
 	}

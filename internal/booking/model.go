@@ -11,6 +11,7 @@ var (
 	ErrNotFound      = errors.New("resource not found")
 	ErrRoomExists    = errors.New("room name is already used")
 	ErrConflict      = errors.New("room is already booked for this interval")
+	ErrInvalidStatus = errors.New("status must be active, upcoming or cancelled")
 )
 
 type Room struct {
@@ -40,3 +41,9 @@ type Page struct {
 	Limit  int
 	Offset int
 }
+
+const (
+	StatusActive    = "active"
+	StatusUpcoming  = "upcoming"
+	StatusCancelled = "cancelled"
+)

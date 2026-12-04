@@ -11,6 +11,7 @@ type Config struct {
 	DatabaseURL   string
 	JWTSecret     string
 	TokenTTL      time.Duration
+	Horizon       time.Duration
 	MigrationsDir string
 }
 
@@ -31,6 +32,10 @@ func Load() (Config, error) {
 	cfg.TokenTTL, err = time.ParseDuration(value("TOKEN_TTL", "2h"))
 	if err != nil || cfg.TokenTTL < time.Minute || cfg.TokenTTL > 24*time.Hour {
 		return Config{}, errors.New("TOKEN_TTL must be between 1m and 24h")
+	}
+	cfg.Horizon, err = time.ParseDuration(value("BOOKING_HORIZON", "2160h"))
+	if err != nil || cfg.Horizon < 24*time.Hour || cfg.Horizon > 8760*time.Hour {
+		return Config{}, errors.New("BOOKING_HORIZON must be between 24h and 8760h")
 	}
 	return cfg, nil
 }

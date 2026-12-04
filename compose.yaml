@@ -8,6 +8,7 @@ services:
       DATABASE_URL: "host=db port=5432 user=room_booking password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env} dbname=room_booking sslmode=disable"
       JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET in .env}"
       TOKEN_TTL: "${TOKEN_TTL:-2h}"
+      BOOKING_HORIZON: "${BOOKING_HORIZON:-2160h}"
     depends_on:
       db:
         condition: service_healthy

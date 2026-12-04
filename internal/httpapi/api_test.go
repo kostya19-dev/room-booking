@@ -81,7 +81,7 @@ func setup(t *testing.T) testAPI {
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	return testAPI{
-		handler: httpapi.New(users, booking.New(store), pool.Ping, logger),
+		handler: httpapi.New(users, booking.New(store, 90*24*time.Hour), pool.Ping, logger),
 		pool:    pool, store: store, users: users,
 	}
 }

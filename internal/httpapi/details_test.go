@@ -169,3 +169,17 @@ func TestBookingTitle(t *testing.T) {
 		f.start.Add(5*time.Hour).Format(time.RFC3339), f.start.Add(6*time.Hour).Format(time.RFC3339), strings.Repeat("я", 201))
 	expect(t, f.request("POST", "/api/v1/bookings", f.owner, long), 400, nil)
 }
+
+func TestBookingHorizon(t *testing.T) {
+	f := setupMove(t)
+	far := time.Now().UTC().Add(91 * 24 * time.Hour).Truncate(time.Second)
+	response := f.request("POST", "/api/v1/bookings", f.owner, moveBody(f.first.ID, far, far.Add(time.Hour)))
+	expect(t, response, 400, nil)
+	if !strings.Contains(response.Body.String(), "within 90 days") {
+		t.Fatal(response.Body.String())
+	}
+	near := f.reserve(t, f.first.ID, f.start)
+	expect(t, f.request("PUT", movePath(near.ID), f.owner, moveBody(f.first.ID, far, far.Add(time.Hour))), 400, nil)
+	edge := time.Now().UTC().Add(89 * 24 * time.Hour).Truncate(time.Second)
+	f.reserve(t, f.second.ID, edge)
+}

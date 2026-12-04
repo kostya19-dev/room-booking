@@ -2,6 +2,7 @@ package booking
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"strings"
 	"time"
@@ -23,11 +24,12 @@ type Repository interface {
 }
 
 type Service struct {
-	repo Repository
+	repo    Repository
+	horizon time.Duration
 }
 
-func New(repo Repository) *Service {
-	return &Service{repo: repo}
+func New(repo Repository, horizon time.Duration) *Service {
+	return &Service{repo: repo, horizon: horizon}
 }
 
 func (s *Service) CreateRoom(ctx context.Context, name, location string, capacity int) (Room, error) {
@@ -87,16 +89,22 @@ func (s *Service) CreateBooking(ctx context.Context, roomID, userID int64, perio
 		return Booking{}, ErrInvalidTitle
 	}
 	period = normalize(period)
-	if roomID <= 0 || !validPeriod(period, 24*time.Hour) || !period.StartsAt.After(time.Now()) {
+	if roomID <= 0 {
 		return Booking{}, ErrInvalidPeriod
+	}
+	if err := s.checkStart(period); err != nil {
+		return Booking{}, err
 	}
 	return s.repo.CreateBooking(ctx, roomID, userID, period, title)
 }
 
 func (s *Service) RescheduleBooking(ctx context.Context, id, roomID, userID int64, admin bool, period Interval) (Booking, error) {
 	period = normalize(period)
-	if id <= 0 || roomID <= 0 || !validPeriod(period, 24*time.Hour) || !period.StartsAt.After(time.Now()) {
+	if id <= 0 || roomID <= 0 {
 		return Booking{}, ErrInvalidPeriod
+	}
+	if err := s.checkStart(period); err != nil {
+		return Booking{}, err
 	}
 	return s.repo.RescheduleBooking(ctx, id, roomID, userID, admin, period)
 }
@@ -131,6 +139,17 @@ func (s *Service) Availability(ctx context.Context, roomID int64, period Interva
 		return nil, err
 	}
 	return freeIntervals(period, busy), nil
+}
+
+func (s *Service) checkStart(period Interval) error {
+	now := time.Now()
+	if !validPeriod(period, 24*time.Hour) || !period.StartsAt.After(now) {
+		return ErrInvalidPeriod
+	}
+	if s.horizon > 0 && period.StartsAt.After(now.Add(s.horizon)) {
+		return fmt.Errorf("%w: booking must start within %d days", ErrInvalidPeriod, int(s.horizon.Hours()/24))
+	}
+	return nil
 }
 
 func normalize(period Interval) Interval {

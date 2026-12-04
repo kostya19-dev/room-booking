@@ -83,7 +83,7 @@ func run(logger *slog.Logger) error {
 
 	server := &http.Server{
 		Addr:              cfg.Address,
-		Handler:           httpapi.New(users, booking.New(store), pool.Ping, logger),
+		Handler:           httpapi.New(users, booking.New(store, cfg.Horizon), pool.Ping, logger),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,

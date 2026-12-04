@@ -23,6 +23,7 @@ func New(authService *auth.Service, bookings *booking.Service, ping func(context
 	mux.HandleFunc("POST /api/v1/auth/register", api.register)
 	mux.HandleFunc("POST /api/v1/auth/login", api.login)
 	mux.HandleFunc("GET /api/v1/me", api.authorize(api.me, false))
+	mux.HandleFunc("POST /api/v1/me/password", api.authorize(api.changePassword, false))
 	mux.HandleFunc("GET /api/v1/rooms", api.authorize(api.rooms, false))
 	mux.HandleFunc("POST /api/v1/rooms", api.authorize(api.createRoom, true))
 	mux.HandleFunc("GET /api/v1/rooms/available", api.authorize(api.availableRooms, false))

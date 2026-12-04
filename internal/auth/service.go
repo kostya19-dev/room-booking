@@ -34,6 +34,7 @@ type Repository interface {
 	CreateUser(context.Context, string, string, string) (User, error)
 	UserByEmail(context.Context, string) (Account, error)
 	UserByID(context.Context, int64) (User, error)
+	UpdatePassword(context.Context, int64, string) error
 }
 
 type Session struct {
@@ -111,4 +112,25 @@ func (s *Service) Authenticate(ctx context.Context, token string) (User, error) 
 		return User{}, ErrUnauthorized
 	}
 	return user, err
+}
+
+func (s *Service) ChangePassword(ctx context.Context, user User, current, next string) error {
+	if len(next) < 8 || len(next) > 72 {
+		return ErrInvalidInput
+	}
+	account, err := s.repo.UserByEmail(ctx, user.Email)
+	if errors.Is(err, ErrUserNotFound) {
+		return ErrUnauthorized
+	}
+	if err != nil {
+		return err
+	}
+	if len(current) > 72 || bcrypt.CompareHashAndPassword([]byte(account.PasswordHash), []byte(current)) != nil {
+		return ErrCredentials
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(next), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	return s.repo.UpdatePassword(ctx, account.ID, string(hash))
 }

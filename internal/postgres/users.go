@@ -40,3 +40,14 @@ func (s *Store) UserByID(ctx context.Context, id int64) (auth.User, error) {
 	}
 	return user, err
 }
+
+func (s *Store) UpdatePassword(ctx context.Context, id int64, passwordHash string) error {
+	result, err := s.pool.Exec(ctx, "UPDATE users SET password_hash = $2 WHERE id = $1", id, passwordHash)
+	if err != nil {
+		return err
+	}
+	if result.RowsAffected() == 0 {
+		return auth.ErrUserNotFound
+	}
+	return nil
+}

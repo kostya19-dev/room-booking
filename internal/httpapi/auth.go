@@ -40,3 +40,18 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 func (a *API) me(w http.ResponseWriter, r *http.Request, user auth.User) {
 	writeJSON(w, http.StatusOK, user)
 }
+
+func (a *API) changePassword(w http.ResponseWriter, r *http.Request, user auth.User) {
+	var input struct {
+		CurrentPassword string `json:"current_password"`
+		NewPassword     string `json:"new_password"`
+	}
+	if !readJSON(w, r, &input) {
+		return
+	}
+	if err := a.auth.ChangePassword(r.Context(), user, input.CurrentPassword, input.NewPassword); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

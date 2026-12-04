@@ -13,6 +13,7 @@ var (
 	ErrConflict      = errors.New("room is already booked for this interval")
 	ErrInvalidStatus = errors.New("status must be active, upcoming or cancelled")
 	ErrInvalidFilter = errors.New("min_capacity must be between 0 and 1000; location must not exceed 120 characters")
+	ErrInvalidTitle  = errors.New("title must not exceed 200 characters")
 )
 
 type Room struct {
@@ -27,6 +28,7 @@ type Booking struct {
 	ID          int64      `json:"id"`
 	RoomID      int64      `json:"room_id"`
 	UserID      int64      `json:"user_id"`
+	Title       string     `json:"title"`
 	StartsAt    time.Time  `json:"starts_at"`
 	EndsAt      time.Time  `json:"ends_at"`
 	CreatedAt   time.Time  `json:"created_at"`

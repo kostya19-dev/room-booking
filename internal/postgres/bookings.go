@@ -9,19 +9,19 @@ import (
 	"github.com/kostya19-dev/room-booking/internal/booking"
 )
 
-const bookingColumns = "id, room_id, user_id, starts_at, ends_at, created_at, cancelled_at"
+const bookingColumns = "id, room_id, user_id, starts_at, ends_at, created_at, cancelled_at, title"
 
 func scanBooking(row pgx.Row) (booking.Booking, error) {
 	var result booking.Booking
-	err := row.Scan(&result.ID, &result.RoomID, &result.UserID, &result.StartsAt, &result.EndsAt, &result.CreatedAt, &result.CancelledAt)
+	err := row.Scan(&result.ID, &result.RoomID, &result.UserID, &result.StartsAt, &result.EndsAt, &result.CreatedAt, &result.CancelledAt, &result.Title)
 	return result, err
 }
 
-func (s *Store) CreateBooking(ctx context.Context, roomID, userID int64, period booking.Interval) (booking.Booking, error) {
+func (s *Store) CreateBooking(ctx context.Context, roomID, userID int64, period booking.Interval, title string) (booking.Booking, error) {
 	result, err := scanBooking(s.pool.QueryRow(ctx, `
-		INSERT INTO bookings (room_id, user_id, starts_at, ends_at) VALUES ($1, $2, $3, $4)
+		INSERT INTO bookings (room_id, user_id, starts_at, ends_at, title) VALUES ($1, $2, $3, $4, $5)
 		RETURNING `+bookingColumns,
-		roomID, userID, period.StartsAt, period.EndsAt))
+		roomID, userID, period.StartsAt, period.EndsAt, title))
 	switch errorCode(err) {
 	case "23P01":
 		return booking.Booking{}, booking.ErrConflict

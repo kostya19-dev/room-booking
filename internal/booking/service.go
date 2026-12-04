@@ -13,7 +13,7 @@ type Repository interface {
 	Rooms(context.Context, RoomFilter, Page) ([]Room, error)
 	Room(context.Context, int64) (Room, error)
 	UpdateRoom(context.Context, int64, RoomPatch) (Room, error)
-	CreateBooking(context.Context, int64, int64, Interval) (Booking, error)
+	CreateBooking(context.Context, int64, int64, Interval, string) (Booking, error)
 	RescheduleBooking(context.Context, int64, int64, int64, bool, Interval) (Booking, error)
 	Booking(context.Context, int64, int64, bool) (Booking, error)
 	Bookings(context.Context, int64, string, Page) ([]Booking, error)
@@ -81,12 +81,16 @@ func (s *Service) Room(ctx context.Context, id int64) (Room, error) {
 	return s.repo.Room(ctx, id)
 }
 
-func (s *Service) CreateBooking(ctx context.Context, roomID, userID int64, period Interval) (Booking, error) {
+func (s *Service) CreateBooking(ctx context.Context, roomID, userID int64, period Interval, title string) (Booking, error) {
+	title = strings.TrimSpace(title)
+	if utf8.RuneCountInString(title) > 200 {
+		return Booking{}, ErrInvalidTitle
+	}
 	period = normalize(period)
 	if roomID <= 0 || !validPeriod(period, 24*time.Hour) || !period.StartsAt.After(time.Now()) {
 		return Booking{}, ErrInvalidPeriod
 	}
-	return s.repo.CreateBooking(ctx, roomID, userID, period)
+	return s.repo.CreateBooking(ctx, roomID, userID, period, title)
 }
 
 func (s *Service) RescheduleBooking(ctx context.Context, id, roomID, userID int64, admin bool, period Interval) (Booking, error) {

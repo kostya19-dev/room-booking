@@ -79,7 +79,8 @@ func pagination(w http.ResponseWriter, r *http.Request) (booking.Page, bool) {
 func (a *API) fail(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, auth.ErrInvalidInput), errors.Is(err, booking.ErrInvalidRoom), errors.Is(err, booking.ErrInvalidPeriod),
-		errors.Is(err, booking.ErrInvalidStatus), errors.Is(err, booking.ErrInvalidFilter):
+		errors.Is(err, booking.ErrInvalidStatus), errors.Is(err, booking.ErrInvalidFilter),
+		errors.Is(err, booking.ErrInvalidTitle):
 		writeError(w, http.StatusBadRequest, "validation_error", err.Error())
 	case errors.Is(err, auth.ErrCredentials), errors.Is(err, auth.ErrUnauthorized):
 		writeError(w, http.StatusUnauthorized, "unauthorized", err.Error())

@@ -15,12 +15,15 @@ type bookingInput struct {
 }
 
 func (a *API) createBooking(w http.ResponseWriter, r *http.Request, user auth.User) {
-	var input bookingInput
+	var input struct {
+		bookingInput
+		Title string `json:"title"`
+	}
 	if !readJSON(w, r, &input) {
 		return
 	}
 	result, err := a.bookings.CreateBooking(r.Context(), input.RoomID, user.ID,
-		booking.Interval{StartsAt: input.StartsAt, EndsAt: input.EndsAt})
+		booking.Interval{StartsAt: input.StartsAt, EndsAt: input.EndsAt}, input.Title)
 	if err != nil {
 		a.fail(w, r, err)
 		return

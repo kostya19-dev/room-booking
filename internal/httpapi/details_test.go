@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -142,4 +143,29 @@ func TestAvailableRooms(t *testing.T) {
 	path := "/api/v1/rooms/available?from=" + url.QueryEscape(f.start.Format(time.RFC3339)) +
 		"&to=" + url.QueryEscape(f.start.Add(48*time.Hour).Format(time.RFC3339))
 	expect(t, f.request("GET", path, f.other, ""), 400, nil)
+}
+
+func TestBookingTitle(t *testing.T) {
+	f := setupMove(t)
+	body := fmt.Sprintf(`{"room_id":%d,"starts_at":%q,"ends_at":%q,"title":"  Sprint planning "}`,
+		f.first.ID, f.start.Format(time.RFC3339), f.start.Add(time.Hour).Format(time.RFC3339))
+	var created booking.Booking
+	expect(t, f.request("POST", "/api/v1/bookings", f.owner, body), 201, &created)
+	if created.Title != "Sprint planning" {
+		t.Fatalf("title=%q", created.Title)
+	}
+	var moved booking.Booking
+	expect(t, f.request("PUT", movePath(created.ID), f.owner, moveBody(f.second.ID, f.start, f.start.Add(time.Hour))), 200, &moved)
+	var got booking.Booking
+	expect(t, f.request("GET", movePath(created.ID), f.owner, ""), 200, &got)
+	if moved.Title != created.Title || got.Title != created.Title {
+		t.Fatalf("moved=%q got=%q", moved.Title, got.Title)
+	}
+	untitled := f.reserve(t, f.first.ID, f.start.Add(3*time.Hour))
+	if untitled.Title != "" {
+		t.Fatalf("title=%q", untitled.Title)
+	}
+	long := fmt.Sprintf(`{"room_id":%d,"starts_at":%q,"ends_at":%q,"title":%q}`, f.first.ID,
+		f.start.Add(5*time.Hour).Format(time.RFC3339), f.start.Add(6*time.Hour).Format(time.RFC3339), strings.Repeat("я", 201))
+	expect(t, f.request("POST", "/api/v1/bookings", f.owner, long), 400, nil)
 }

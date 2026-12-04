@@ -271,8 +271,12 @@ func TestAPI(t *testing.T) {
 		if err := api.store.Migrate(ctx, "../../migrations"); err != nil {
 			t.Fatal(err)
 		}
+		files, err := filepath.Glob("../../migrations/*.sql")
+		if err != nil {
+			t.Fatal(err)
+		}
 		var count int
-		if err := api.pool.QueryRow(ctx, "SELECT count(*) FROM schema_migrations").Scan(&count); err != nil || count != 1 {
+		if err := api.pool.QueryRow(ctx, "SELECT count(*) FROM schema_migrations").Scan(&count); err != nil || count != len(files) {
 			t.Fatalf("migration count=%d error=%v", count, err)
 		}
 		modified := t.TempDir()

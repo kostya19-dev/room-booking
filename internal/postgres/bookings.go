@@ -40,19 +40,7 @@ func (s *Store) Bookings(ctx context.Context, userID int64, status string, page 
 			ELSE true END
 		ORDER BY starts_at DESC, id DESC LIMIT $2 OFFSET $3`,
 		userID, page.Limit, page.Offset, status)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	results := make([]booking.Booking, 0)
-	for rows.Next() {
-		result, err := scanBooking(rows)
-		if err != nil {
-			return nil, err
-		}
-		results = append(results, result)
-	}
-	return results, rows.Err()
+	return collect(rows, err, scanBooking)
 }
 
 func (s *Store) CancelBooking(ctx context.Context, id, userID int64, admin bool) error {
@@ -74,19 +62,11 @@ func (s *Store) BusyIntervals(ctx context.Context, roomID int64, period booking.
 		WHERE room_id = $1 AND cancelled_at IS NULL
 		  AND tstzrange(starts_at, ends_at, '[)') && tstzrange($2, $3, '[)')
 		ORDER BY starts_at`, roomID, period.StartsAt, period.EndsAt)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	intervals := make([]booking.Interval, 0)
-	for rows.Next() {
+	return collect(rows, err, func(row pgx.Row) (booking.Interval, error) {
 		var interval booking.Interval
-		if err := rows.Scan(&interval.StartsAt, &interval.EndsAt); err != nil {
-			return nil, err
-		}
-		intervals = append(intervals, interval)
-	}
-	return intervals, rows.Err()
+		err := row.Scan(&interval.StartsAt, &interval.EndsAt)
+		return interval, err
+	})
 }
 
 // Перенос выполняется одним UPDATE. При конфликте исходная бронь остаётся на месте.
